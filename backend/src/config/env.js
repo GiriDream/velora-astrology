@@ -39,9 +39,9 @@ const EnvSchema = z.object({
   // Seconds an authenticated user's token-version lookup is cached in memory (0 disables). Revocation is instant on this server.
   AUTH_CACHE_SECONDS: z.coerce.number().int().min(0).max(300).default(30),
   // --- One-time codes (OTP) for email / mobile verification ---
-  // Providers: email = console|smtp|none, sms = console|twilio|msg91|none. `console` prints codes to the server
-  // terminal in development only (never in production). `none` disables that channel.
-  OTP_EMAIL_PROVIDER: z.enum(['console', 'smtp', 'none']).optional(),
+  // Providers: email = console|smtp|brevo|resend|webhook|none, sms = console|twilio|msg91|none.
+  // `console` prints codes to the server terminal in development only (never in production). `none` disables that channel.
+  OTP_EMAIL_PROVIDER: z.enum(['console', 'smtp', 'brevo', 'resend', 'webhook', 'none']).optional(),
   OTP_SMS_PROVIDER: z.enum(['console', 'twilio', 'msg91', 'none']).optional(),
   OTP_HMAC_SECRET: z.string().optional(),
   OTP_TTL_MINUTES: z.coerce.number().int().min(2).max(30).default(10),
@@ -54,6 +54,11 @@ const EnvSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   SMTP_FROM: z.string().optional(),
+  EMAIL_FROM: z.string().optional(),
+  BREVO_API_KEY: z.string().optional(),
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_WEBHOOK_URL: z.string().optional(),
+  EMAIL_WEBHOOK_SECRET: z.string().optional(),
   TWILIO_ACCOUNT_SID: z.string().optional(),
   TWILIO_AUTH_TOKEN: z.string().optional(),
   TWILIO_FROM: z.string().optional(),
@@ -84,8 +89,17 @@ env.OTP_EMAIL_PROVIDER = env.OTP_EMAIL_PROVIDER || otpDefault;
 env.OTP_SMS_PROVIDER = env.OTP_SMS_PROVIDER || otpDefault;
 env.OTP_HMAC_SECRET = env.OTP_HMAC_SECRET || `${env.JWT_ACCESS_SECRET}:otp-v1`;
 
-if (env.OTP_EMAIL_PROVIDER === 'smtp' && !(env.SMTP_HOST && env.SMTP_FROM)) {
+if (env.OTP_EMAIL_PROVIDER === 'smtp' && !(env.SMTP_HOST && (env.SMTP_FROM || env.EMAIL_FROM))) {
   throw new Error('OTP_EMAIL_PROVIDER=smtp requires SMTP_HOST and SMTP_FROM (and usually SMTP_USER / SMTP_PASS).');
+}
+if (env.OTP_EMAIL_PROVIDER === 'brevo' && !(env.BREVO_API_KEY && (env.EMAIL_FROM || env.SMTP_FROM))) {
+  throw new Error('OTP_EMAIL_PROVIDER=brevo requires BREVO_API_KEY and EMAIL_FROM (or SMTP_FROM).');
+}
+if (env.OTP_EMAIL_PROVIDER === 'resend' && !(env.RESEND_API_KEY && (env.EMAIL_FROM || env.SMTP_FROM))) {
+  throw new Error('OTP_EMAIL_PROVIDER=resend requires RESEND_API_KEY and EMAIL_FROM (or SMTP_FROM).');
+}
+if (env.OTP_EMAIL_PROVIDER === 'webhook' && !/^https:\/\//.test(env.EMAIL_WEBHOOK_URL || '')) {
+  throw new Error('OTP_EMAIL_PROVIDER=webhook requires an https:// EMAIL_WEBHOOK_URL.');
 }
 if (env.OTP_SMS_PROVIDER === 'twilio' && !(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM)) {
   throw new Error('OTP_SMS_PROVIDER=twilio requires TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM.');

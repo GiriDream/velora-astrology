@@ -41,29 +41,102 @@ function consoleSend(kind, to, code, purpose = 'verify') {
   console.log(`[otp:dev] ${purpose} ${kind} code for ${kind === 'email' ? maskEmail(to) : maskPhone(to)}: ${code}`);
 }
 
+function parseFrom(raw) {
+  const s = String(raw || '').trim();
+  const m = /^(.*?)<([^>]+)>$/.exec(s);
+  if (m) return { name: m[1].trim().replace(/^["']|["']$/g, '') || 'Velora Astrology', email: m[2].trim() };
+  return { name: 'Velora Astrology', email: s };
+}
+
 async function sendEmail(to, code, purpose) {
-  if (env.OTP_EMAIL_PROVIDER === 'console') return consoleSend('email', to, code, purpose);
-  if (!transporter) {
-    // eslint-disable-next-line global-require
-    const nodemailer = require('nodemailer');
-    transporter = nodemailer.createTransport({
-      host: env.SMTP_HOST,
-      port: env.SMTP_PORT,
-      secure: env.SMTP_SECURE === 'true',
-      auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
-      connectionTimeout: 10_000,
-      greetingTimeout: 10_000,
-      socketTimeout: 15_000,
+  const provider = env.OTP_EMAIL_PROVIDER;
+  if (provider === 'console') return consoleSend('email', to, code, purpose);
+
+  const subject = subjectFor(purpose);
+  const text = purpose === 'reset' ? resetEmailText(code) : emailText(code);
+  const html = emailHtml(code, purpose);
+  const fromRaw = env.EMAIL_FROM || env.SMTP_FROM;
+
+  if (provider === 'brevo') {
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': env.BREVO_API_KEY,
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify({
+        sender: parseFrom(fromRaw),
+        to: [{ email: to }],
+        subject,
+        textContent: text,
+        htmlContent: html,
+      }),
+      signal: AbortSignal.timeout(10_000),
     });
+    if (!res.ok) throw new Error(`Brevo HTTP ${res.status}`);
+    return undefined;
   }
-  await transporter.sendMail({
-    from: env.SMTP_FROM,
-    to,
-    subject: subjectFor(purpose),
-    text: purpose === 'reset' ? resetEmailText(code) : emailText(code),
-    html: emailHtml(code, purpose),
-  });
-  return undefined;
+
+  if (provider === 'resend') {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ from: fromRaw, to: [to], subject, text, html }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw new Error(`Resend HTTP ${res.status}`);
+    return undefined;
+  }
+
+  if (provider === 'webhook') {
+    const res = await fetch(env.EMAIL_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...(env.EMAIL_WEBHOOK_SECRET ? { secret: env.EMAIL_WEBHOOK_SECRET } : {}),
+        to,
+        subject,
+        text,
+        html,
+        purpose,
+      }),
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!res.ok) throw new Error(`Webhook HTTP ${res.status}`);
+    const body = await res.json().catch(() => null);
+    if (body && body.ok === false) throw new Error(body.error || 'Webhook delivery failed');
+    return undefined;
+  }
+
+  if (provider === 'smtp') {
+    if (!transporter) {
+      // eslint-disable-next-line global-require
+      const nodemailer = require('nodemailer');
+      transporter = nodemailer.createTransport({
+        host: env.SMTP_HOST,
+        port: env.SMTP_PORT,
+        secure: env.SMTP_SECURE === 'true',
+        auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 15_000,
+      });
+    }
+    await transporter.sendMail({
+      from: fromRaw,
+      to,
+      subject,
+      text,
+      html,
+    });
+    return undefined;
+  }
+
+  throw new Error('Email provider not configured');
 }
 
 async function sendSms(to, code, purpose) {
