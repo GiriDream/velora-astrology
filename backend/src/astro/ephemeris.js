@@ -35,10 +35,14 @@ const BUNDLED_EPHE_DIR = path.resolve(__dirname, '../../assets/ephe');
 // Driver: Swiss Ephemeris (native) — supports `swisseph` or prebuilt `sweph`
 // ---------------------------------------------------------------------------
 function createSwissephBindings(swe, settings) {
+  if (typeof swe.swe_set_ephe_path === 'function') {
+    swe.swe_set_ephe_path(BUNDLED_EPHE_DIR);
+  }
   const FLAGS = swe.SEFLG_SWIEPH | swe.SEFLG_SPEED | swe.SEFLG_SIDEREAL;
+  const LONG_FLAGS = swe.SEFLG_SWIEPH | swe.SEFLG_SIDEREAL;
   swe.swe_set_sid_mode(swe.SE_SIDM_LAHIRI, 0, 0);
   const NODE_ID = settings.nodeType === 'mean' ? swe.SE_MEAN_NODE : swe.SE_TRUE_NODE;
-  const HSYS = String(settings.houseSystem || 'W').charCodeAt(0);
+  const HSYS = String(settings.houseSystem || 'W').charAt(0);
 
   const lonOf = (r) => {
     // swisseph ≥0.10 returns {longitude, latitude, distance, longitudeSpeed…}; older builds return arrays.
@@ -65,12 +69,12 @@ function createSwissephBindings(swe, settings) {
       const out = {};
       for (const name of names) {
         const id = name === 'Rahu' ? NODE_ID : C.PLANET_IDS[name];
-        out[name] = norm360(lonOf(swe.swe_calc_ut(jd, id, FLAGS)).longitude);
+        out[name] = norm360(lonOf(swe.swe_calc_ut(jd, id, LONG_FLAGS)).longitude);
       }
       return out;
     },
     angles: (jd, lat, lon) => {
-      const h = swe.swe_houses_ex(jd, lat, lon, HSYS, FLAGS);
+      const h = swe.swe_houses_ex(jd, swe.SEFLG_SIDEREAL, lat, lon, HSYS);
       return { ascendant: norm360(h.ascendant), mc: norm360(h.mc) };
     },
   };
@@ -121,7 +125,10 @@ function createSwissDriver(settings) {
   let firstErr;
   try {
     const swe = require('swisseph'); // eslint-disable-line global-require
-    return createSwissephBindings(swe, settings);
+    const bindings = createSwissephBindings(swe, settings);
+    // Sanity-probe arguments against the native addon so an incompatible build falls back to `sweph`.
+    bindings.angles(2451545.0, 13.08, 80.27);
+    return bindings;
   } catch (e) {
     firstErr = e;
   }
