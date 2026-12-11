@@ -1,0 +1,54 @@
+{
+  "name": "vedic-astro-backend",
+  "version": "0.1.0",
+  "description": "Deterministic Vedic astrology engine + prediction API (Sidereal / Lahiri)",
+  "main": "src/server.js",
+  "private": true,
+  "engines": {
+    "node": ">=18.18"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "db": "\"C:\\Program Files\\MongoDB\\Server\\8.0\\bin\\mongod.exe\" --dbpath ../.mongo-data --port 27017 --bind_ip 127.0.0.1 --wiredTigerCollectionBlockCompressor=zlib --wiredTigerJournalCompressor=zlib --setParameter diagnosticDataCollectionEnabled=false",
+    "smoke": "node scripts/smoke.js",
+    "test": "jest --runInBand",
+    "test:watch": "jest --watch --runInBand",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "astronomy-engine": "^2.1.19",
+    "bcryptjs": "^2.4.3",
+    "compression": "^1.8.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-mongo-sanitize": "^2.2.0",
+    "express-rate-limit": "^7.4.0",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "libphonenumber-js": "^1.13.18",
+    "luxon": "^3.5.0",
+    "mongoose": "^8.6.0",
+    "nodemailer": "^10.6.5",
+    "pdfkit": "^0.15.2",
+    "pino-http": "^10.0.0",
+    "sweph": "^2.10.4",
+    "zod": "^4.6.7"
+  },
+  "optionalDependencies": {
+    "swisseph": "^0.5.17"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "roots": [
+      "<rootDir>/tests"
+    ],
+    "testTimeout": 60000
+  }
+}
