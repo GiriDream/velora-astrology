@@ -742,7 +742,7 @@ export default function App() {
       </main>
 
       <footer className="border-t border-slate-800/60 py-5 text-center text-xs text-slate-500">
-        Velora Astrology &middot; Deterministic Lahiri Sidereal Engine (D1/D9/D10, Shadbala, Yogas &amp; Vimshottari Dasha)
+        Velora Astrology &middot; Crafted by Giri &middot; Deterministic Lahiri Sidereal Engine (D1/D9/D10, Shadbala, Yogas &amp; Vimshottari Dasha)
       </footer>
 
       <ConfirmDialog

@@ -199,7 +199,7 @@ export default function LandingPage({ onGetStarted, onSignIn }) {
       </section>
 
       <footer className="relative border-t border-slate-800/60 py-7 text-center text-xs text-slate-500">
-        Velora Astrology uses Lahiri sidereal calculations (Swiss Ephemeris or Astronomy Engine) and an AI layer limited to your computed chart data.
+        Velora Astrology &middot; Crafted by Giri &middot; Lahiri sidereal calculations (Swiss Ephemeris or Astronomy Engine) and an AI layer limited to your computed chart data.
       </footer>
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MapPin, Sparkles, AlertTriangle, Loader2, Pencil } from 'lucide-react';
 import { apiFetch } from '../api/client';
 
@@ -41,6 +41,12 @@ export default function BirthDetailsForm({
   const [loading, setLoading] = useState(false);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
+  const searchTimerRef = useRef(null);
+  const searchSeqRef = useRef(0);
+
+  useEffect(() => () => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+  }, []);
 
   // In edit mode, warn when the change affects the astronomical chart itself
   const chartWillChange = editing && (
@@ -51,21 +57,34 @@ export default function BirthDetailsForm({
     || selectedPlace.tzIdentifier !== start.tzIdentifier
   );
 
-  async function handlePlaceSearch(val) {
+  function handlePlaceSearch(val) {
     setPlaceQuery(val);
-    if (val.trim().length < 2) {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    const trimmed = val.trim();
+    if (trimmed.length < 2) {
+      setSearching(false);
       setSuggestions([]);
       return;
     }
+
+    const seq = ++searchSeqRef.current;
     setSearching(true);
-    try {
-      const data = await apiFetch(`/geocode/search?q=${encodeURIComponent(val.trim())}`);
-      setSuggestions(data.results || []);
-    } catch {
-      setSuggestions([]);
-    } finally {
-      setSearching(false);
-    }
+    searchTimerRef.current = setTimeout(async () => {
+      try {
+        const data = await apiFetch(`/geocode/search?q=${encodeURIComponent(trimmed)}`);
+        if (seq === searchSeqRef.current) {
+          setSuggestions(data.results || []);
+        }
+      } catch {
+        if (seq === searchSeqRef.current) {
+          setSuggestions([]);
+        }
+      } finally {
+        if (seq === searchSeqRef.current) {
+          setSearching(false);
+        }
+      }
+    }, 250);
   }
 
   async function handleSubmit(e) {
